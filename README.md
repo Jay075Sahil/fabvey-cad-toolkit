@@ -2,9 +2,44 @@
 
 Offline geometry checks for fabrication drawings. This standalone project uses synthetic examples and is independent of the SOLIDWORKS add-in.
 
-## Try v0.4.0
+## Desktop preview for Windows x64
 
-Download and extract the [source ZIP](https://github.com/Jay075Sahil/fabvey-cad-toolkit/archive/refs/tags/v0.4.0.zip).
+[Download FabVey.exe](https://github.com/Jay075Sahil/fabvey-cad-toolkit/releases/download/v0.5.0/FabVey.exe) |
+[Release and SHA-256](https://github.com/Jay075Sahil/fabvey-cad-toolkit/releases/tag/v0.5.0) |
+[Report a reproducible case](https://github.com/Jay075Sahil/fabvey-cad-toolkit/issues/new/choose)
+
+![Live synthetic four-hole plate in the desktop preview](demo05.png)
+
+1. Download the unsigned portable executable. Compare `Get-FileHash .\FabVey.exe` with SHA256SUMS.txt. If your organization restricts unsigned software, use the source build or ask your administrator.
+2. Click **Demo** to try the viewer without providing files. Expect four through holes.
+3. Drag with the left button to orbit the solid. Right-drag to pan, use the wheel to zoom, and click **Fit** to reset.
+4. Drop one trusted local file onto the viewer or choose **Open file**. STEP solids appear in 3D. DXF contours and supported NC1 plates stay in 2D. The bundled engine uses no cloud service.
+5. Choose **Save JSON** and a new filename. Reports may include product names. Remove identifying data before sharing.
+
+The executable extracts its runtime into a temporary folder on startup. Allow time for it to load.
+The CPU renderer is intended for small parts and assemblies. Preview tessellation is approximate
+and capped at 150,000 triangles. Large files may be slow. A preview is never a machining release.
+
+### Build the desktop app from source
+
+In a fresh Python 3.13 x64 virtual environment on Windows, run:
+
+```powershell
+python -m pip install ".[desktop]" pyinstaller==6.22.3
+python -m unittest -v
+python examples.py
+python demo_step.py
+python build_desktop.py
+Start-Process .\dist\FabVey.exe -ArgumentList "--smoke-test reference.dxf demo.step samples/plate.nc1" -Wait -PassThru
+```
+
+The smoke test exits with 0 on success. For development run `fabvey-desktop`.
+To report bugs include the version, input type, steps and a synthetic example. No client drawings please.
+See [third-party software](THIRD_PARTY.md).
+
+## CLI installation for v0.5.0
+
+Download and extract the [source ZIP](https://github.com/Jay075Sahil/fabvey-cad-toolkit/archive/refs/tags/v0.5.0.zip).
 On Windows x64 with Python 3.13 on PATH, run the following in PowerShell in the extracted folder.
 The script installs a private Python environment for this toolkit under LocalAppData.
 Internet is needed for installation. No administrator access or system PATH change is required.
@@ -13,7 +48,7 @@ To uninstall, remove only that version's environment folder.
 
 ```powershell
 .\install-windows.cmd
-$bin = "$env:LOCALAPPDATA\FabVey-CAD-Toolkit\0.4.0\Scripts"
+$bin = "$env:LOCALAPPDATA\FabVey-CAD-Toolkit\0.5.0\Scripts"
 & "$bin\python.exe" examples.py
 & "$bin\fabvey-cad.exe" reference.dxf --contours
 & "$bin\fabvey-inspect.exe" nc1 samples/plate.nc1 --min-web 3
@@ -75,7 +110,7 @@ The last command should exit with **1**. It reports a missing circle at (40, 30)
 
 Run `python -m unittest -v`. See [contributing](CONTRIBUTING.md) for reporting a failure and [the roadmap](ROADMAP.md) for planned work.
 
-## STEP and NC1 inspection (v0.4.0)
+## STEP and NC1 inspection (v0.5.0)
 
 Run directly from the extracted source archive with Python 3.10 or later.
 Install the toolkit first. NC1 checks require Shapely.

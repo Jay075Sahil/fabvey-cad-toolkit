@@ -36,6 +36,12 @@ class Assembly(unittest.TestCase):
             self.assertTrue(writer.Transfer(doc))
             writer.Write(str(file))
             data = analyze(file)
+            if find_spec("PySide6"):
+                from fabvey_desktop import load
+                report, lines, faces = load(file)
+                self.assertEqual(len(faces),24)
+                self.assertEqual(report["quantities"],data["quantities"])
+                self.assertAlmostEqual(max(x for tri in faces for x,y,z in tri),30 if rotated else 37)
         self.assertEqual(list(data["quantities"].values()), [2])
         self.assertEqual(len(data["nodes"]), 5)
         self.assertAlmostEqual(data["summed_volume_mm3"], 48)

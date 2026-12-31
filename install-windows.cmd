@@ -1,7 +1,7 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-set "DEST=%LOCALAPPDATA%\FabVey-CAD-Toolkit\0.4.0"
+set "DEST=%LOCALAPPDATA%\FabVey-CAD-Toolkit\0.5.0"
 if defined FABVEY_INSTALL_DIR set "DEST=%FABVEY_INSTALL_DIR%"
 if exist "%DEST%" (
   echo Destination already exists. Choose a new FABVEY_INSTALL_DIR.

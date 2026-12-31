@@ -3,7 +3,7 @@ from collections import Counter
 from pathlib import Path
 
 
-def analyze(path):
+def analyze(path, on_shape=None):
     from OCP.STEPCAFControl import STEPCAFControl_Reader
     from OCP.IFSelect import IFSelect_RetDone
     from OCP.TDocStd import TDocStd_Document
@@ -70,6 +70,8 @@ def analyze(path):
         if shape.IsNull() or not BRepCheck_Analyzer(shape).IsValid():
             raise ValueError(f"Invalid shape at occurrence {idx}")
         shape = shape.Moved(location)
+        if on_shape:
+            on_shape(shape)
         bounds = Bnd_Box()
         BRepBndLib.AddOptimal_s(shape, bounds, False, False)
         box.Add(bounds)

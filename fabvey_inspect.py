@@ -75,7 +75,7 @@ def step(text):
                 scope="Stored coordinates only. Units and assembly transforms unresolved.")
 
 
-def nc1(text, min_web=0):
+def nc1(text, min_web=0, on_profile=None):
     """Check one polygonal B plate with optional v-face holes."""
     require(isfinite(min_web) and min_web >= 0, "Invalid minimum web")
     pockets = []
@@ -172,6 +172,8 @@ def nc1(text, min_web=0):
     gap = min(gaps, default=None)
     require(gap is None or (gap > 1e-9 and gap >= min_web), "Insufficient clearance")
     net = area - sum(c.area for c in cuts) - sum(pi*(d/2)**2 for _,_,d in holes)
+    if on_profile:
+        on_profile([points] + pockets)
     return dict(net_area_mm2=net, minimum_feature_gap_mm=gap, internal_contours=len(cuts),
                 gross_area_mm2=area, mark=header[3], grade=header[4], quantity=int(header[5]),
                 size_mm=[x, y, thickness], holes_x_y_diameter_mm=holes,

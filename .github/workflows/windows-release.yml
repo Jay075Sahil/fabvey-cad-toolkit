@@ -1,0 +1,52 @@
+name: Windows desktop release
+on:
+  push:
+    tags: ['v0.5.0']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install ".[desktop]" pyinstaller==6.22.3
+      - run: python -m pip check
+      - run: python -m unittest -v
+      - run: python examples.py
+      - run: python demo_step.py
+      - run: python build_desktop.py
+      - name: Run packaged app outside checkout
+        shell: pwsh
+        run: |
+          Copy-Item dist/FabVey.exe,reference.dxf,demo.step,samples/plate.nc1 $env:RUNNER_TEMP
+          Push-Location $env:RUNNER_TEMP
+          $app = Start-Process -FilePath .\FabVey.exe -ArgumentList '--smoke-test reference.dxf demo.step plate.nc1' -PassThru -Wait
+          if ($app.ExitCode -ne 0) { throw "Viewer test failed" }
+          Pop-Location
+          $hash = (Get-FileHash dist/FabVey.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  FabVey.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: |
+            dist/FabVey.exe
+            dist/SHA256SUMS.txt
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+      - run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" FabVey.exe SHA256SUMS.txt --verify-tag --repo "$GITHUB_REPOSITORY" --title "FabVey CAD Toolkit v0.5.0" --notes "Windows x64 portable viewer. Download FabVey.exe and click Demo to orbit a drilled plate. Drop a trusted STEP, DXF or NC1 file for inspection and save a JSON report. Unsigned build, no Python installation needed. Review only. See README for limits and source build instructions."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

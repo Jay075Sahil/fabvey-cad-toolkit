@@ -9,3 +9,5 @@ dist/
 *.pdf
 *.nc1
 *.env
+
+FabVey.spec

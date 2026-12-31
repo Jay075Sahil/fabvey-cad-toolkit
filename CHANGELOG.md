@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Add a Windows desktop viewer with a synthetic plate demo, 3D STEP orbit, DXF and NC1 profile display, drag-and-drop and JSON export.
+- Test nested STEP mesh placement, orbit reset and invalid input handling.
+- Package a portable Windows executable and publish a SHA-256 checksum after smoke tests.
+
 ## 0.4.0
 
 - Inspect nested STEP solid assemblies using the optional Open Cascade backend.
