@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.2.0 (first GitHub release)
+
+- Added a standalone STEP inventory with reference and point checks.
+- Added a restricted NC1 plate checker with contour and hole checks.
+- Included synthetic STEP and NC1 samples and six new regression tests.
+- Retained the DXF comparator and its seven regression tests.
+
+No machine approval or production files are included.

@@ -34,3 +34,38 @@ The last command should exit with **1**. It reports a missing circle at (40, 30)
 ## Development
 
 Run `python -m unittest -v`. See [contributing](CONTRIBUTING.md) for reporting a failure and [the roadmap](ROADMAP.md) for planned work.
+
+## STEP and NC1 inspection (v0.2.0)
+
+Run directly from the extracted source archive with Python 3.10 or later.
+These two commands use only the standard library.
+
+```sh
+python fabvey_inspect.py step samples/points.step
+python fabvey_inspect.py nc1 samples/plate.nc1
+```
+
+After installation, replace `python fabvey_inspect.py` with `fabvey-inspect`.
+Both commands emit JSON. Exit 0 means the supported checks completed. Exit 2
+means an input error, an unsupported feature or a failed check. Use ASCII
+files up to 8 MiB. The example files are synthetic and for testing only.
+
+**STEP** expects a single Part 21 DATA section. It counts entity types,
+checks duplicate IDs and dangling references, and reports the coordinate
+range of stored 3D CARTESIAN_POINT entities. It does not resolve units,
+placements, surface extrema, solid topology or assembly transforms. The
+sample contains two points and a polyline. Never use raw point bounds
+as stock dimensions. This is an inventory tool, not a STEP schema validator.
+
+**NC1** checks the subset illustrated in samples/plate.nc1. It requires
+a 24-line header after ST (excluding ** comments), profile code B,
+PL thickness * width, zero end cuts, and one closed rectangular AK
+contour starting at any corner. All coordinates are in millimetres on
+face v with datum u. Optional BO rows must have positive diameters and
+zero depth. Circles touching or crossing each other or a boundary fail.
+Other faces, arcs, bevels, internal contours and additional operation blocks
+are unsupported. No controller simulation, machining allowance, material
+certification or manufacturing release is provided.
+
+For a reproducible report include the command, software version and smallest
+synthetic example that triggers the issue. Do not submit customer files.

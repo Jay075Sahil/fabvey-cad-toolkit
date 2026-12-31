@@ -7,7 +7,7 @@ from pathlib import Path
 import ezdxf
 from ezdxf.lldxf.const import DXFError
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def xy(v):
@@ -124,3 +124,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
