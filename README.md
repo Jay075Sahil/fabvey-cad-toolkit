@@ -2,6 +2,8 @@
 
 Offline geometry checks for fabrication drawings. This standalone project uses synthetic examples and is independent of the SOLIDWORKS add-in.
 
+[Watch the 26-second demo](https://raw.githubusercontent.com/Jay075Sahil/fabvey-cad-toolkit/main/demo/FabVey-v0.5.0.mp4) | [Try the sample files](demo/)
+
 ## Desktop preview for Windows x64
 
 [Download FabVey.exe](https://github.com/Jay075Sahil/fabvey-cad-toolkit/releases/download/v0.5.0/FabVey.exe) |
