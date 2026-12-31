@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+.venv/
+build/
+dist/
+*.dxf
+*.step
+*.stp
+*.pdf
+*.nc1
+*.env

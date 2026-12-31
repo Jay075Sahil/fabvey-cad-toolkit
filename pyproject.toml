@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fabvey-cad-toolkit"
+version = "0.1.0"
+description = "Offline comparison of flat DXF profiles in millimetres"
+requires-python = ">=3.10"
+dependencies = ["ezdxf>=1.3,<2"]
+readme = "README.md"
+license = {text = "MIT"}
+
+[project.scripts]
+fabvey-cad = "fabvey_cad:main"
+
+[tool.setuptools]
+py-modules = ["fabvey_cad"]
