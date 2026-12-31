@@ -1,10 +1,10 @@
 # Roadmap
 
-Version 0.2.0 adds a STEP entity inventory and a rectangular NC1 plate checker
+Version 0.3.0 adds a STEP entity inventory and a polygonal NC1 plate checker
 alongside the DXF comparator.
 
 - Collect synthetic test cases for placement transforms and mixed units.
-- Add DXF arc and bulge comparisons, including mirrored reliefs.
+- Compare equivalent curves split into multiple arcs.
 - Extend NC1 support only with documented dialects and negative tests.
 - Benchmark dense profiles and improve matching performance.
 

@@ -1,15 +1,15 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "fabvey-cad-toolkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Offline DXF comparison, STEP inventory and NC1 plate checks"
 requires-python = ">=3.10"
 dependencies = ["ezdxf>=1.3,<2"]
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 
 [project.scripts]
 fabvey-inspect = "fabvey_inspect:main"

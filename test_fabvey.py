@@ -54,12 +54,12 @@ class ProfileTests(unittest.TestCase):
                 d = ezdxf.new(units=4)
                 m = d.modelspace()
                 if kind == "arc":
-                    m.add_arc((0, 0), 3, 0, 90)
+                    m.add_arc((0, 0), 3, 0, 0)
                 if kind == "units":
                     d.units = 1
                     m.add_circle((0, 0), 2)
                 if kind == "bulge":
-                    m.add_lwpolyline([(0, 0, 1), (5, 0, 0)], format="xyb")
+                    m.add_lwpolyline([(0, 0, 0), (5, 0, 1)], format="xyb")
                 if kind == "z":
                     m.add_line((0, 0, 1), (5, 0, 1))
                 d.saveas(self.b)

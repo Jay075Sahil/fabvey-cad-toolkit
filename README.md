@@ -9,6 +9,7 @@ A clipped plate can have the correct length and width and still have its clip an
 From a checkout in a fresh virtual environment:
 
 ```sh
+python -m pip install --upgrade pip
 python -m pip install .
 python examples.py
 fabvey-cad reference.dxf
@@ -26,8 +27,8 @@ The last command should exit with **1**. It reports a missing circle at (40, 30)
 
 ## What a match means
 
-- Modelspace only, explicit millimetres, XY plane. Supports LINE, CIRCLE and straight zero-width LWPOLYLINE. Other entities, including INSERT, ARC and text, stop comparison.
-- Each segment or circle can match only once. Endpoint order is immaterial. The default 0.01 mm tolerance applies to endpoint distance, circle centre distance and radius difference independently. Choose a tolerance appropriate for your review.
+- Modelspace only, explicit millimetres, XY plane. Supports LINE, CIRCLE, ARC and straight or bulged zero-width LWPOLYLINE. Other entities, including INSERT and text, stop comparison.
+- Each arc, segment or circle can match only once. Endpoint order is immaterial. The default 0.01 mm tolerance applies to endpoint distance, circle centre distance and radius difference independently. Arcs also compare counterclockwise start, midpoint, end and arc length. Choose a tolerance appropriate for your review.
 - Layer names, colours, path direction and drawing order are ignored. Hidden layers count. Splitting an edge changes the segment list. Circles carry no drilling intent.
 - Use small profiles. Candidate searching can be slow for dense drawings. A match does not establish correct units in the original design, closed contours, material, tool paths or machining approval.
 
@@ -35,7 +36,7 @@ The last command should exit with **1**. It reports a missing circle at (40, 30)
 
 Run `python -m unittest -v`. See [contributing](CONTRIBUTING.md) for reporting a failure and [the roadmap](ROADMAP.md) for planned work.
 
-## STEP and NC1 inspection (v0.2.0)
+## STEP and NC1 inspection (v0.3.0)
 
 Run directly from the extracted source archive with Python 3.10 or later.
 These two commands use only the standard library.
@@ -52,15 +53,15 @@ files up to 8 MiB. The example files are synthetic and for testing only.
 
 **STEP** expects a single Part 21 DATA section. It counts entity types,
 checks duplicate IDs and dangling references, and reports the coordinate
-range of stored 3D CARTESIAN_POINT entities. It does not resolve units,
+range of stored 3D CARTESIAN_POINT entities. It measures POLYLINE lengths and reports CIRCLE, CYLINDRICAL_SURFACE and SPHERICAL_SURFACE radii by entity ID in raw units. It does not resolve units,
 placements, surface extrema, solid topology or assembly transforms. The
 sample contains two points and a polyline. Never use raw point bounds
 as stock dimensions. This is an inventory tool, not a STEP schema validator.
 
 **NC1** checks the subset illustrated in samples/plate.nc1. It requires
 a 24-line header after ST (excluding ** comments), profile code B,
-PL thickness * width, zero end cuts, and one closed rectangular AK
-contour starting at any corner. All coordinates are in millimetres on
+PL thickness * width, zero end cuts, and one closed simple polygonal AK
+contour starting at any corner. Gross area excludes no holes. Collinear corners, self-intersections and over 1000 edges or 1000 holes are rejected. All coordinates are in millimetres on
 face v with datum u. Optional BO rows must have positive diameters and
 zero depth. Circles touching or crossing each other or a boundary fail.
 Other faces, arcs, bevels, internal contours and additional operation blocks
@@ -69,3 +70,15 @@ certification or manufacturing release is provided.
 
 For a reproducible report include the command, software version and smallest
 synthetic example that triggers the issue. Do not submit customer files.
+
+## Windows PowerShell setup
+
+From the extracted folder containing pyproject.toml, run these commands.
+No activation or execution policy changes are needed.
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\fabvey-inspect.exe nc1 samples/plate.nc1
+.\.venv\Scripts\fabvey-cad.exe --help
+```

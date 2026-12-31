@@ -35,6 +35,7 @@ def step(text):
     require(rows[i-1] == "ENDSEC" and any(re.match(r"FILE_SCHEMA\s*\(", r)
                                          for r in rows[2:i]), "Missing STEP header")
     ids, refs, counts, points = set(), set(), Counter(), []
+    coords, paths, radii = {}, {}, {}
     for row in rows[i+1:-3]:
         match = re.fullmatch(r"#(\d+)\s*=\s*([A-Z0-9_]*)\s*\((.*)\)", row, re.S)
         require(match, "Malformed entity record")
@@ -48,18 +49,34 @@ def step(text):
             require(xyz, f"Malformed point #{key}")
             point = [number(v.strip()) for v in xyz[1].split(",")]
             require(len(point) in (2, 3), f"Unsupported point dimension #{key}")
+            coords[int(key)] = point
             if len(point) == 3:
                 points.append(point)
+        elif kind == "POLYLINE":
+            require(re.fullmatch(r"\s*''\s*,\s*\(\s*#\d+(?:\s*,\s*#\d+)+\s*\)\s*", body),
+                    "Invalid polyline")
+            paths[key] = list(map(int, re.findall(r"#(\d+)", body)))
+        elif kind in ("CIRCLE", "CYLINDRICAL_SURFACE", "SPHERICAL_SURFACE"):
+            radius = number(body.rsplit(",", 1)[-1].strip())
+            require(radius > 0, "Invalid radius")
+            radii[key] = radius
     require(ids, "Empty DATA section")
     require(not refs - ids, f"Undefined references {sorted(refs-ids)[:10]}")
-    return dict(entities=len(ids), types=dict(sorted(counts.items())),
+    lengths = {}
+    for key, path in paths.items():
+        require(all(i in coords for i in path), "Expected point reference")
+        pts = [coords[i] for i in path]
+        require(len(set(map(len, pts))) == 1, "Mixed coordinate dimensions")
+        lengths[key] = sum(dist(a, b) for a, b in zip(pts, pts[1:]))
+        require(isfinite(lengths[key]), "Length overflow")
+    return dict(polyline_lengths=lengths, radii=radii, entities=len(ids), types=dict(sorted(counts.items())),
                 point_count_3d=len(points), raw_point_bounds=(
                     [list(map(min, zip(*points))), list(map(max, zip(*points)))] if points else None),
-                scope="Stored 3D points only. Units and assembly transforms unresolved.")
+                scope="Stored coordinates only. Units and assembly transforms unresolved.")
 
 
 def nc1(text):
-    """Check one axis-aligned rectangular B plate with optional v-face holes."""
+    """Check one polygonal B plate with optional v-face holes."""
     lines = [r.strip() for r in text.splitlines() if not r.strip().startswith("**")]
     require(lines and lines[0] == "ST" and lines[-1] == "EN", "Expected ST and final EN")
     header = lines[1:25]
@@ -90,20 +107,46 @@ def nc1(text):
             require(not any(values), "Curves or bevels unsupported")
             points.append((a, b))
         else:
+            require(len(holes) < 1000, "Too many holes")
             diameter, depth = values
             r = diameter / 2
             require(depth == 0 and 0 < r < min(a, b, x-a, y-b), "Invalid depth or hole outside plate")
             require(all(dist((a, b), (u, v)) > r+s/2 for u, v, s in holes),
                     "Duplicate, touching or overlapping holes")
             holes.append((a, b, diameter))
-    require(len(points) == 5 and points[0] == points[-1] and
-            set(points) == {(0, 0), (x, 0), (x, y), (0, y)} and
-            all(a == c or b == d for (a, b), (c, d) in zip(points, points[1:])),
-            "Expected one closed rectangular contour matching the header")
+    require(4 <= len(points) <= 1001 and points[0] == points[-1], "Invalid closure or count")
+    for axis, size in zip(zip(*points), (x, y)):
+        require(min(axis) == 0 and max(axis) == size, "Header extent mismatch")
+    edges = list(zip(points, points[1:]))
+    def side(a, b, p):
+        return (b[0]-a[0])*(p[1]-a[1]) - (b[1]-a[1])*(p[0]-a[0])
+
+    for i, (a, b) in enumerate(edges):
+        require(abs(side(points[i-1 if i else -2], a, b)) > 1e-9,
+                "Degenerate or collinear corner")
+        for j in range(i+2, len(edges)):
+            if i == 0 and j == len(edges)-1:
+                continue
+            c, d = edges[j]
+            if any(max(min(u,v), min(w,z)) > min(max(u,v), max(w,z))
+                   for u,v,w,z in zip(a,b,c,d)):
+                continue
+            require(side(a,b,c)*side(a,b,d) > 0 or side(c,d,a)*side(c,d,b) > 0,
+                    "Self-intersecting contour")
+    for u, v, diameter in holes:
+        inside = False
+        for (a,b), (c,d) in edges:
+            dx, dy = c-a, d-b
+            t = max(0, min(1, ((u-a)*dx+(v-b)*dy)/(dx*dx+dy*dy)))
+            require(dist((u,v), (a+t*dx,b+t*dy)) > diameter/2 + 1e-9, "Hole hits edge")
+            if (b > v) != (d > v) and u < a+(v-b)*dx/dy:
+                inside = not inside
+        require(inside, "Hole outside contour")
+    area = abs(sum(a*d-b*c for (a,b),(c,d) in edges))/2
     require(block != "BO" or holes, "Empty BO block")
-    return dict(mark=header[3], grade=header[4], quantity=int(header[5]),
+    return dict(gross_area_mm2=area, mark=header[3], grade=header[4], quantity=int(header[5]),
                 size_mm=[x, y, thickness], holes_x_y_diameter_mm=holes,
-                scope="Rectangular plate subset only. No manufacturing approval.")
+                scope="Polygonal plate subset only. No manufacturing approval.")
 
 
 def main(argv=None):

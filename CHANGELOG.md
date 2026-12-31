@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Measure STEP polylines and inventory analytic radii.
+- Compare DXF arcs and bulged edges.
+- Check NC1 simple polygons and bore clearance.
+- Add installation tests on Windows and Linux.
+
 ## 0.2.0 (first GitHub release)
 
 - Added a standalone STEP inventory with reference and point checks.

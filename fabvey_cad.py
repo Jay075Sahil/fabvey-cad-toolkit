@@ -7,7 +7,7 @@ from pathlib import Path
 import ezdxf
 from ezdxf.lldxf.const import DXFError
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 def xy(v):
@@ -17,17 +17,34 @@ def xy(v):
     return point
 
 
+def arc(center, start, end, radius):
+    sweep = (end-start) % math.tau
+    if not 0 < sweep < math.tau or radius <= 0 or not math.isfinite(radius*sweep):
+        raise ValueError("Invalid arc")
+    x, y = xy(center)
+    def point(t):
+        return xy((x+radius*math.cos(t), y+radius*math.sin(t)))
+    return (x, y, float(radius), radius*sweep, point(start),
+            point(start+sweep/2), point(end))
+
+
 def inspect(path):
     """Read every supported modelspace entity, including hidden layers."""
     doc = ezdxf.readfile(path)
     if doc.units != 4:
         raise ValueError("Explicit millimetre units required ($INSUNITS = 4)")
-    segments, circles = [], []
+    segments, circles, arcs = [], [], []
     for entity in doc.modelspace():
         d = entity.dxf
         kind = entity.dxftype()
         if tuple(d.get("extrusion", (0, 0, 1))) != (0, 0, 1) or d.get("thickness", 0):
             raise ValueError("Expected XY geometry without extrusion or thickness")
+        if kind == "ARC":
+            if d.center.z:
+                raise ValueError("Elevated arc")
+            arcs.append(arc(d.center, math.radians(d.start_angle),
+                            math.radians(d.end_angle), d.radius))
+            continue
         if kind == "CIRCLE":
             if d.center.z or not math.isfinite(d.radius) or d.radius <= 0:
                 raise ValueError("Invalid or elevated circle")
@@ -36,27 +53,33 @@ def inspect(path):
         if kind == "LINE":
             if d.start.z or d.end.z:
                 raise ValueError("Elevated line")
-            pairs = [(xy(d.start), xy(d.end))]
+            pairs = [(xy(d.start), xy(d.end), 0)]
         elif kind == "LWPOLYLINE":
             if d.elevation or d.const_width or len(entity) < 2:
                 raise ValueError("Elevated, wide or incomplete polyline")
-            vertices = []
+            vertices, bulges = [], []
             for x, y, start, end, bulge in entity.get_points("xyseb"):
-                if start or end or bulge:
-                    raise ValueError("Widths and arc bulges are unsupported")
+                if start or end or not math.isfinite(bulge):
+                    raise ValueError("Invalid width or bulge")
+                bulges.append(float(bulge))
                 vertices.append(xy((x, y)))
             if entity.closed:
                 vertices.append(vertices[0])
-            pairs = zip(vertices, vertices[1:])
+            elif bulges[-1]:
+                raise ValueError("Unconnected final bulge")
+            pairs = zip(vertices, vertices[1:], bulges)
         else:
             raise ValueError(f"Unsupported entity {kind} on layer {d.layer}")
-        for a, b in pairs:
+        for a, b, bulge in pairs:
             if a == b:
                 raise ValueError("Zero-length segment")
+            if bulge:
+                arcs.append(arc(*ezdxf.math.bulge_to_arc(a, b, bulge)))
+                continue
             segments.append(tuple(sorted((a, b))))
-    if not segments and not circles:
+    if not segments and not circles and not arcs:
         raise ValueError("Empty modelspace")
-    return {"segments": sorted(segments), "circles": sorted(circles)}
+    return {"segments": sorted(segments), "circles": sorted(circles), "arcs": sorted(arcs)}
 
 
 def _unmatched(left, right, near):
@@ -100,8 +123,12 @@ def compare(reference, candidate, tolerance=0.01):
     def circle(u, v):
         return math.dist(u[:2], v[:2]) <= tolerance and abs(u[2]-v[2]) <= tolerance
 
+    def curved(u, v):
+        return (circle(u, v) and abs(u[3]-v[3]) <= tolerance
+                and all(math.dist(p, q) <= tolerance for p, q in zip(u[4:], v[4:])))
+
     diff = {key: _unmatched(a[key], b[key], test)
-            for key, test in (("segments", edge), ("circles", circle))}
+            for key, test in (("segments", edge), ("circles", circle), ("arcs", curved))}
     return {"match": not any(any(group.values()) for group in diff.values()),
             "tolerance_mm": tolerance, "differences": diff}
 
