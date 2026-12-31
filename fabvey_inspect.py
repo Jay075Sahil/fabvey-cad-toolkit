@@ -75,8 +75,10 @@ def step(text):
                 scope="Stored coordinates only. Units and assembly transforms unresolved.")
 
 
-def nc1(text):
+def nc1(text, min_web=0):
     """Check one polygonal B plate with optional v-face holes."""
+    require(isfinite(min_web) and min_web >= 0, "Invalid minimum web")
+    pockets = []
     lines = [r.strip() for r in text.splitlines() if not r.strip().startswith("**")]
     require(lines and lines[0] == "ST" and lines[-1] == "EN", "Expected ST and final EN")
     header = lines[1:25]
@@ -96,16 +98,20 @@ def nc1(text):
         if row == "AK" and block is None:
             block = row
             continue
-        if row == "BO" and block == "AK":
+        if row == "IK" and block in ("AK", "IK"):
+            block = row
+            pockets.append([])
+            continue
+        if row == "BO" and block in ("AK", "IK"):
             block = row
             continue
         items = row.replace("u", " u ").split()
-        require(block and len(items) == (9 if block == "AK" else 6)
+        require(block and len(items) == (9 if block != "BO" else 6)
                 and items[0] == "v" and items[2] == "u", f"Unsupported record on row {index}")
         a, b, *values = [number(t) for t in items[1:2]+items[3:]]
-        if block == "AK":
+        if block != "BO":
             require(not any(values), "Curves or bevels unsupported")
-            points.append((a, b))
+            (points if block == "AK" else pockets[-1]).append((a,b))
         else:
             require(len(holes) < 1000, "Too many holes")
             diameter, depth = values
@@ -144,28 +150,60 @@ def nc1(text):
         require(inside, "Hole outside contour")
     area = abs(sum(a*d-b*c for (a,b),(c,d) in edges))/2
     require(block != "BO" or holes, "Empty BO block")
-    return dict(gross_area_mm2=area, mark=header[3], grade=header[4], quantity=int(header[5]),
+    from shapely import Point, Polygon
+    from math import pi
+    outer = Polygon(points)
+    cuts = []
+    gaps = []
+    require(sum(map(len,pockets)) <= 5000, "Too many internal vertices")
+    for loop in pockets:
+        require(len(loop) >= 4 and loop[0] == loop[-1] and
+                len(set(loop[:-1])) == len(loop)-1, "Invalid IK closure or vertex")
+        cut = Polygon(loop)
+        require(cut.is_valid and cut.area > 0 and outer.contains(cut), "Invalid IK polygon")
+        gaps.append(outer.boundary.distance(cut))
+        gaps.extend(cut.distance(other) for other in cuts)
+        cuts.append(cut)
+    for i,(u,v,d) in enumerate(holes):
+        center = Point(u,v)
+        gaps.append(center.distance(outer.boundary)-d/2)
+        gaps.extend(center.distance(cut)-d/2 for cut in cuts)
+        gaps.extend(dist((u,v),(a,b))-(d+diam)/2 for a,b,diam in holes[:i])
+    gap = min(gaps, default=None)
+    require(gap is None or (gap > 1e-9 and gap >= min_web), "Insufficient clearance")
+    net = area - sum(c.area for c in cuts) - sum(pi*(d/2)**2 for _,_,d in holes)
+    return dict(net_area_mm2=net, minimum_feature_gap_mm=gap, internal_contours=len(cuts),
+                gross_area_mm2=area, mark=header[3], grade=header[4], quantity=int(header[5]),
                 size_mm=[x, y, thickness], holes_x_y_diameter_mm=holes,
                 scope="Polygonal plate subset only. No manufacturing approval.")
 
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("mode", choices=["step", "nc1"])
+    cli.add_argument("mode", choices=["step", "nc1", "assembly"])
     cli.add_argument("file", type=Path)
+    cli.add_argument("--min-web", type=float, default=None)
     args = cli.parse_args(argv)
+    if args.mode != "nc1" and args.min_web is not None:
+        cli.error("--min-web applies only to nc1")
     try:
-        with args.file.open("rb") as f:
-            raw = f.read(8_388_609)
-        require(len(raw) <= 8_388_608, "Input exceeds 8 MiB")
-        result = {"step": step, "nc1": nc1}[args.mode](raw.decode("ascii"))
-    except (OSError, ValueError) as exc:
-        print(json.dumps({"error": str(exc)}))
+        if args.mode == "assembly":
+            from fabvey_assembly import analyze
+            result = analyze(args.file)
+        else:
+            with args.file.open("rb") as f:
+                raw = f.read(8_388_609)
+            require(len(raw) <= 8_388_608, "Input exceeds 8 MiB")
+            text = raw.decode("ascii")
+            result = step(text) if args.mode == "step" else nc1(text, args.min_web or 0)
+        output = json.dumps(result, indent=2, allow_nan=False)
+    except Exception as exc:
+        message = "Install the assembly extra" if isinstance(exc, ImportError) and args.mode == "assembly" else str(exc)
+        print(json.dumps({"error": message}))
         return 2
-    print(json.dumps(result, indent=2))
+    print(output)
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

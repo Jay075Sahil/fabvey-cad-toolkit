@@ -2,6 +2,45 @@
 
 Offline geometry checks for fabrication drawings. This standalone project uses synthetic examples and is independent of the SOLIDWORKS add-in.
 
+## Try v0.4.0
+
+Download and extract the [source ZIP](https://github.com/Jay075Sahil/fabvey-cad-toolkit/archive/refs/tags/v0.4.0.zip).
+On Windows x64 with Python 3.13 on PATH, run the following in PowerShell in the extracted folder.
+The script installs a private Python environment for this toolkit under LocalAppData.
+Internet is needed for installation. No administrator access or system PATH change is required.
+Choose a fresh folder via FABVEY_INSTALL_DIR for a second install.
+To uninstall, remove only that version's environment folder.
+
+```powershell
+.\install-windows.cmd
+$bin = "$env:LOCALAPPDATA\FabVey-CAD-Toolkit\0.4.0\Scripts"
+& "$bin\python.exe" examples.py
+& "$bin\fabvey-cad.exe" reference.dxf --contours
+& "$bin\fabvey-inspect.exe" nc1 samples/plate.nc1 --min-web 3
+& "$bin\fabvey-inspect.exe" assembly "your-assembly.step"
+```
+
+The DXF demo should find one outer profile and one inner loop. Share a small synthetic
+[issue](https://github.com/Jay075Sahil/fabvey-cad-toolkit/issues/new/choose) if you see a different result.
+
+### What the checks cover
+
+- **Assembly** uses Open Cascade XDE. Install with `python -m pip install ".[assembly]"` on supported platforms (tested with Python 3.13).
+  Use trusted self-contained STEP solids only. The report lists the occurrence tree,
+  3x4 world transforms, product names, per-definition quantities, global XYZ minima
+  followed by maxima in mm, and summed solid volume. Definition IDs are local to one import.
+  Overlaps count twice. External references, assembly constraints, exact interference tests,
+  material mass and verification of every source entity are outside scope.
+- **Contours** checks for open ends, crossings, branches and invalid rings.
+  Curves are approximated with up to 0.001 mm chord deviation and coordinates
+  snapped to a 0.0000001 mm grid. Tiny gaps or near tangencies may be missed.
+  The reported area uses even-odd nesting. Multiple outer profiles are allowed.
+- **NC1** accepts closed straight-sided IK loops between AK and BO in the same
+  explicit face and datum format. Net area subtracts pockets and bores.
+  Optional `--min-web` checks pairwise feature clearance and feature-to-exterior
+  distance in mm. It does not check narrow necks within a single contour.
+  No default shop clearance is assumed.
+
 ## Compare two DXFs
 
 A clipped plate can have the correct length and width and still have its clip and bore on the wrong side. This tool compares coordinates directly, without rotating, shifting or mirroring either file. Results are JSON. Python 3.10+ is required.
@@ -36,10 +75,10 @@ The last command should exit with **1**. It reports a missing circle at (40, 30)
 
 Run `python -m unittest -v`. See [contributing](CONTRIBUTING.md) for reporting a failure and [the roadmap](ROADMAP.md) for planned work.
 
-## STEP and NC1 inspection (v0.3.0)
+## STEP and NC1 inspection (v0.4.0)
 
 Run directly from the extracted source archive with Python 3.10 or later.
-These two commands use only the standard library.
+Install the toolkit first. NC1 checks require Shapely.
 
 ```sh
 python fabvey_inspect.py step samples/points.step
@@ -61,17 +100,17 @@ as stock dimensions. This is an inventory tool, not a STEP schema validator.
 **NC1** checks the subset illustrated in samples/plate.nc1. It requires
 a 24-line header after ST (excluding ** comments), profile code B,
 PL thickness * width, zero end cuts, and one closed simple polygonal AK
-contour starting at any corner. Gross area excludes no holes. Collinear corners, self-intersections and over 1000 edges or 1000 holes are rejected. All coordinates are in millimetres on
+contour starting at any corner. Gross area is measured before drilling and pocketing. Collinear corners, self-intersections and over 1000 edges or 1000 holes are rejected. All coordinates are in millimetres on
 face v with datum u. Optional BO rows must have positive diameters and
 zero depth. Circles touching or crossing each other or a boundary fail.
-Other faces, arcs, bevels, internal contours and additional operation blocks
+Other faces, arcs, bevels, nonpolygonal pockets and additional operation blocks
 are unsupported. No controller simulation, machining allowance, material
 certification or manufacturing release is provided.
 
 For a reproducible report include the command, software version and smallest
 synthetic example that triggers the issue. Do not submit customer files.
 
-## Windows PowerShell setup
+## Basic PowerShell setup without assembly support
 
 From the extracted folder containing pyproject.toml, run these commands.
 No activation or execution policy changes are needed.

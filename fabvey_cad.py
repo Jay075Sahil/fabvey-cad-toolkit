@@ -7,7 +7,7 @@ from pathlib import Path
 import ezdxf
 from ezdxf.lldxf.const import DXFError
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 def xy(v):
@@ -133,15 +133,56 @@ def compare(reference, candidate, tolerance=0.01):
             "tolerance_mm": tolerance, "differences": diff}
 
 
+def contours(path):
+    from shapely import LineString, MultiLineString, Polygon, line_merge, set_precision
+    data = inspect(path)
+    edges = list(data["segments"])
+
+    def curve(x, y, r, start, sweep):
+        # Limit chord sagitta to 0.001 mm. Keep the matching grid much finer.
+        angle = 2*math.acos(max(0, 1-0.001/r))
+        if not angle or sweep/angle > 100000:
+            raise ValueError("Excessive curve resolution")
+        n = max(16, math.ceil(sweep/angle))
+        return [(x+r*math.cos(start+sweep*i/n), y+r*math.sin(start+sweep*i/n))
+                for i in range(n+1)]
+
+    for x,y,r,length,a,mid,b in data["arcs"]:
+        pts = curve(x,y,r,math.atan2(a[1]-y,a[0]-x),length/r)
+        pts[0], pts[-1] = a,b
+        edges.append(pts)
+    for x,y,r in data["circles"]:
+        pts = curve(x,y,r,0,math.tau)
+        pts[-1] = pts[0]
+        edges.append(pts)
+    lines = [set_precision(LineString(e), 1e-7, mode="pointwise") for e in edges]
+    if any(e.length == 0 for e in lines):
+        raise ValueError("Collapsed edge")
+    merged = line_merge(MultiLineString(lines))
+    loops = list(merged.geoms) if hasattr(merged, "geoms") else [merged]
+    if not loops or any(not line.is_ring for line in loops) or not merged.is_simple:
+        raise ValueError("Open, branching, overlapping or crossing contours")
+    polys = [Polygon(line) for line in loops]
+    if any(not p.is_valid or not p.area for p in polys):
+        raise ValueError("Invalid contour")
+    depths = [sum(other.contains(p) for other in polys if other is not p) for p in polys]
+    return dict(loops=len(polys), outer_profiles=depths.count(0),
+                internal_loops=sum(d % 2 for d in depths),
+                approximate_area_mm2=sum((-1)**d*p.area for d,p in zip(depths,polys)))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path, nargs="?")
     parser.add_argument("--tolerance", type=float, default=0.01, metavar="MM")
+    parser.add_argument("--contours", action="store_true")
     args = parser.parse_args(argv)
+    if args.contours and args.candidate:
+        parser.error("--contours takes a single drawing")
     try:
         result = (compare(args.reference, args.candidate, args.tolerance)
-                  if args.candidate else inspect(args.reference))
+                  if args.candidate else (contours if args.contours else inspect)(args.reference))
     except (ValueError, OSError, DXFError) as exc:
         print(json.dumps({"error": str(exc)}))
         return 2

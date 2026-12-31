@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Inspect nested STEP solid assemblies using the optional Open Cascade backend.
+- Check DXF loops, NC1 internal polygons, net area and feature clearance.
+- Install on Windows from the extracted source using install-windows.cmd.
+
 ## 0.3.0
 
 - Measure STEP polylines and inventory analytic radii.

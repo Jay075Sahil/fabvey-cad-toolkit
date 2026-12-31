@@ -1,7 +1,6 @@
 # Roadmap
 
-Version 0.3.0 adds a STEP entity inventory and a polygonal NC1 plate checker
-alongside the DXF comparator.
+Next steps after 0.4.0 include interference checks and larger assembly benchmarks.
 
 - Collect synthetic test cases for placement transforms and mixed units.
 - Compare equivalent curves split into multiple arcs.

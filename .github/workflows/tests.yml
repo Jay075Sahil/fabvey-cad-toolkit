@@ -17,9 +17,14 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install .
+      - if: matrix.python == '3.13'
+        run: python -m pip install ".[assembly]"
+      - if: runner.os == 'Windows' && matrix.python == '3.13'
+        run: .\install-windows.cmd
       - run: python -m pip check
       - run: python -m unittest -v
       - run: python examples.py
       - run: fabvey-cad reference.dxf reference.dxf
       - run: fabvey-inspect step samples/points.step
       - run: fabvey-inspect nc1 samples/plate.nc1
+      - run: fabvey-cad reference.dxf --contours
